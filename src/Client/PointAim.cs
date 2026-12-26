@@ -1,0 +1,355 @@
+using System;
+using BepInEx.Logging;
+using EFT;
+using EFT.Animations;
+using HarmonyLib;
+using UnityEngine;
+using SightNBone = EFT.Animations.ProceduralWeaponAnimation.SightNBone;
+
+namespace PointAiming;
+
+/// <summary>
+/// Adds point aiming to the end of the weapon's list of sights. The game then treats it as one more sight: the key that switches
+/// sights reaches it, and the game itself moves the camera there and tilts the weapon.
+/// </summary>
+internal static class PointAim
+{
+    // Shots meet the center of the screen at this distance, in meters.
+    private const float MeetingDistance = 50f;
+
+    private static ManualLogSource _log;
+    private static Settings _settings;
+    private static bool _reported;
+
+    private static ProceduralWeaponAnimation _animation;
+    private static Transform _eye;
+    private static SightNBone _sight;
+    private static bool _alignmentChanged;
+    private static bool _wasSelected;
+
+    // The switch between a sight and point aiming.
+    private static bool _switching;
+    private static bool _measured;
+    private static float _switchStart;
+    private static float _switchTime;
+    private static Vector3 _cameraFrom;
+    private static Vector3 _cameraOffset;
+    private static Quaternion _turnFrom;
+    private static Quaternion _turnTo;
+#if !SPT5
+    private static readonly AccessTools.FieldRef<ProceduralWeaponAnimation, IFirearmAnimationDataRepresenter> GunField =
+        AccessTools.FieldRefAccess<ProceduralWeaponAnimation, IFirearmAnimationDataRepresenter>("_firearmAnimationData");
+
+    private static readonly AccessTools.FieldRef<ProceduralWeaponAnimation, Quaternion> TurnField =
+        AccessTools.FieldRefAccess<ProceduralWeaponAnimation, Quaternion>("_targetScopeRotation");
+#endif
+
+    public static void Start(ManualLogSource log, Settings settings)
+    {
+        _log = log;
+        _settings = settings;
+
+        var harmony = new Harmony(Plugin.Guid);
+        var type = typeof(ProceduralWeaponAnimation);
+        harmony.Patch(Find(AccessTools.DeclaredMethod(type, "FindAimTransforms", Type.EmptyTypes), "FindAimTransforms"),
+            postfix: new HarmonyMethod(typeof(PointAim), nameof(AfterFindSights)));
+        harmony.Patch(Find(AccessTools.DeclaredMethod(type, "CycleScopes", new[] { typeof(int) }), "CycleScopes"),
+            new HarmonyMethod(typeof(PointAim), nameof(BeforeSwitch)), new HarmonyMethod(typeof(PointAim), nameof(AfterSwitch)));
+        harmony.Patch(Find(AccessTools.PropertySetter(type, "IsAiming"), "set_IsAiming"),
+            postfix: new HarmonyMethod(typeof(PointAim), nameof(AfterAim)));
+        harmony.Patch(Find(AccessTools.DeclaredMethod(type, "FindCameraDepth", Type.EmptyTypes), "FindCameraDepth"),
+            postfix: new HarmonyMethod(typeof(PointAim), nameof(AfterFindDepth)));
+        harmony.Patch(Find(AccessTools.DeclaredMethod(type, "CalculateCameraPosition", Type.EmptyTypes), "CalculateCameraPosition"),
+            postfix: new HarmonyMethod(typeof(PointAim), nameof(AfterPlaceCamera)));
+
+        settings.Enabled.SettingChanged += (_, _) => Try(FindSightsAgain);
+        settings.Tilt.SettingChanged += (_, _) => Try(Adjust);
+        settings.Height.SettingChanged += (_, _) => Try(Adjust);
+        settings.Side.SettingChanged += (_, _) => Try(Adjust);
+        settings.Closer.SettingChanged += (_, _) => Try(Adjust);
+    }
+
+    private static System.Reflection.MethodInfo Find(System.Reflection.MethodInfo method, string name) =>
+        method ?? throw new MissingMethodException(nameof(ProceduralWeaponAnimation), name);
+
+    private static void AfterFindSights(ProceduralWeaponAnimation __instance) => Try(AddSight, __instance);
+
+    // The game measures each sight from scratch, but keeps corrections it made for iron sights. Those would throw off point aiming,
+    // and the ones for point aiming would throw off every other sight.
+    private static void BeforeSwitch(ProceduralWeaponAnimation __instance) => Try(PrepareSwitch, __instance);
+
+    private static void PrepareSwitch(ProceduralWeaponAnimation animation)
+    {
+        if (animation != _animation)
+        {
+            return;
+        }
+
+        _cameraFrom = animation._vCameraTarget;
+        _turnFrom = GetTurn(animation);
+        if (!_alignmentChanged && !IsSelected(animation))
+        {
+            return;
+        }
+
+        _alignmentChanged = false;
+#if SPT5
+        animation.RestoreIronSightAlignment();
+#else
+        animation.method_12();
+#endif
+    }
+
+    private static void AfterSwitch(ProceduralWeaponAnimation __instance) => Try(StartSwitch, __instance);
+
+    private static void StartSwitch(ProceduralWeaponAnimation animation)
+    {
+        if (animation != _animation)
+        {
+            return;
+        }
+
+        Align(animation);
+        var selected = IsSelected(animation);
+        // Pressing the key again halfway starts over from wherever the weapon is by then.
+        if (selected != _wasSelected || _switching)
+        {
+            _wasSelected = selected;
+            _switchTime = Geometry.SwitchTime(_settings.SwitchTime.Value, animation.AimingSpeed, _settings.WeaponEffect.Value);
+            _switching = animation.IsAiming && _switchTime > 0f;
+            _measured = false;
+            _switchStart = Time.time;
+            _turnTo = GetTurn(animation);
+        }
+    }
+
+    // Moves the eye forward along the weapon, which brings the weapon closer. The game works this distance out again each time.
+    private static void AfterFindDepth(ProceduralWeaponAnimation __instance) => Try(BringCloser, __instance);
+
+    private static void BringCloser(ProceduralWeaponAnimation animation)
+    {
+        if (animation == _animation && IsSelected(animation))
+        {
+            animation._fovCompensatoryDistance += _settings.Closer.Value / 100f;
+        }
+    }
+
+    // Runs every frame. The game heads for a new sight at full speed at once, so this moves its goal there gradually instead.
+    private static void AfterPlaceCamera(ProceduralWeaponAnimation __instance)
+    {
+        if (!_switching || __instance != _animation)
+        {
+            return;
+        }
+
+        try
+        {
+            var progress = (Time.time - _switchStart) / _switchTime;
+            if (progress >= 1f || !__instance.IsAiming)
+            {
+                _switching = false;
+                SetTurn(__instance, _turnTo);
+                return;
+            }
+
+            if (!_measured)
+            {
+                _measured = true;
+                _cameraOffset = _cameraFrom - __instance._vCameraTarget;
+            }
+
+            var eased = Geometry.Ease(progress);
+            __instance._vCameraTarget += _cameraOffset * (1f - eased);
+            SetTurn(__instance, Quaternion.Slerp(_turnFrom, _turnTo, eased));
+        }
+        catch (Exception e)
+        {
+            _switching = false;
+            Report(e);
+        }
+    }
+
+#if SPT5
+    private static IFirearmAnimationDataRepresenter GetGun(ProceduralWeaponAnimation animation) => animation._firearmAnimationData;
+
+    private static Quaternion GetTurn(ProceduralWeaponAnimation animation) => animation._targetScopeRotation;
+
+    private static void SetTurn(ProceduralWeaponAnimation animation, Quaternion turn) => animation._targetScopeRotation = turn;
+#else
+    private static IFirearmAnimationDataRepresenter GetGun(ProceduralWeaponAnimation animation) => GunField(animation);
+
+    private static Quaternion GetTurn(ProceduralWeaponAnimation animation) => TurnField(animation);
+
+    private static void SetTurn(ProceduralWeaponAnimation animation, Quaternion turn) => TurnField(animation) = turn;
+#endif
+
+    private static void AfterAim(ProceduralWeaponAnimation __instance) => Try(Align, __instance);
+
+    private static void AddSight(ProceduralWeaponAnimation animation)
+    {
+        // Only for your own gun, and a grenade launcher has its own way of aiming.
+        if (!_settings.Enabled.Value || !animation.FirstPersonPointOfView || animation.IsGrenadeLauncher || GetGun(animation)?.Weapon == null)
+        {
+            Forget(animation);
+            return;
+        }
+
+        var player = GamePlayerOwner.MyPlayer;
+        var hands = animation.HandsContainer;
+        if (hands.Weapon == null || Muzzle(animation) == null || (player != null && player.MovementContext?.StationaryWeapon != null))
+        {
+            Forget(animation);
+            return;
+        }
+
+        _switching = false;
+        if (_eye == null)
+        {
+            _eye = new GameObject("PointAimingEye").transform;
+        }
+
+        _eye.SetParent(hands.Weapon, false);
+        _animation = animation;
+        _sight = new SightNBone { Bone = _eye };
+        Place();
+        animation.ScopeAimTransforms.Add(_sight);
+        if (animation.ScopeAimTransforms.Count == 1)
+        {
+            // A gun without any sight, which some custom ones are. The game had nothing to set the camera up with until now.
+            animation.UpdateFarPlane();
+            animation.FindCameraDepth();
+            animation.UpdateCurrentScopeRotation();
+        }
+    }
+
+    private static void Forget(ProceduralWeaponAnimation animation)
+    {
+        if (animation == _animation)
+        {
+            _animation = null;
+            _sight = null;
+            _switching = false;
+            _wasSelected = false;
+        }
+    }
+
+    // Puts the eye above the highest sight, so nothing on the weapon blocks the view.
+    private static void Place()
+    {
+        var hands = _animation.HandsContainer;
+        var barrel = hands.Weapon.InverseTransformPoint(Muzzle(_animation).position);
+        var sights = _animation.ScopeAimTransforms;
+        var tilt = _settings.Tilt.Value;
+        var highest = 0f;
+        var depth = 0f;
+        for (var i = 0; i < sights.Count; i++)
+        {
+            var bone = sights[i].Bone;
+            if (bone == null || bone == _eye)
+            {
+                continue;
+            }
+
+            var position = hands.Weapon.InverseTransformPoint(bone.position);
+            depth = position.y;
+            highest = Mathf.Max(highest, Geometry.HeightOnScreen(position.x - barrel.x, position.z - barrel.z, tilt));
+        }
+
+        var (x, z) = Geometry.Eye(Geometry.SightHeight(highest) + _settings.Height.Value / 100f, _settings.Side.Value / 100f, tilt);
+        _eye.localPosition = new Vector3(barrel.x + x, depth, barrel.z + z);
+        // The game expects a sight's back to face the target.
+        _eye.localRotation = Quaternion.LookRotation(Vector3.up, Vector3.forward);
+        _sight.Rotation = Geometry.Turn(tilt);
+        _sight.LeftStanceRotation = Geometry.Turn(tilt) + 10f;
+    }
+
+    // The eye isn't in line with the barrel, so shots are angled to meet the center of the screen, like a zeroed sight.
+    private static void Align(ProceduralWeaponAnimation animation)
+    {
+        if (animation != _animation)
+        {
+            return;
+        }
+
+        if (IsPointAiming(animation))
+        {
+            var hands = animation.HandsContainer;
+            var target = hands.Weapon.TransformPoint(_eye.localPosition + Vector3.down * MeetingDistance);
+            var muzzle = Muzzle(animation);
+            animation._shotDirection = muzzle.InverseTransformDirection((target - muzzle.position).normalized);
+            animation.ShotNeedsFovAdjustments = false;
+            _alignmentChanged = true;
+        }
+    }
+
+    private static void Adjust()
+    {
+        if (_animation == null || _eye == null || _sight == null)
+        {
+            return;
+        }
+
+        Place();
+        _switching = false;
+        _animation.UpdateCurrentScopeRotation();
+        _animation.FindCameraDepth();
+        Align(_animation);
+    }
+
+    private static void FindSightsAgain()
+    {
+        var animation = GamePlayerOwner.MyPlayer?.ProceduralWeaponAnimation;
+        // Without sights nothing with an aim is in hand. The next weapon picks the setting up by itself.
+        if (animation != null && animation.ScopeAimTransforms.Count > 0)
+        {
+            animation.FindAimTransforms();
+        }
+    }
+
+    // The muzzle the game shoots from. On guns with several barrels, that isn't always the one the camera uses.
+    private static Transform Muzzle(ProceduralWeaponAnimation animation)
+    {
+        var muzzle = GetGun(animation)?.CurrentFireport?.Original;
+        return muzzle != null ? muzzle : animation.HandsContainer.Fireport;
+    }
+
+    private static bool IsPointAiming(ProceduralWeaponAnimation animation) => animation != null && animation.IsAiming && IsSelected(animation);
+
+    private static bool IsSelected(ProceduralWeaponAnimation animation) =>
+        _eye != null && animation.ScopeAimTransforms.Count > 0 && animation.CurrentScope.Bone == _eye;
+
+    private static void Try(Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception e)
+        {
+            Report(e);
+        }
+    }
+
+    // Takes the weapon separately, so nothing has to be allocated for each call. The game also makes these for every bot.
+    private static void Try(Action<ProceduralWeaponAnimation> action, ProceduralWeaponAnimation animation)
+    {
+        try
+        {
+            action(animation);
+        }
+        catch (Exception e)
+        {
+            Report(e);
+        }
+    }
+
+    private static void Report(Exception e)
+    {
+        // Once is enough: the same problem would come back with every weapon.
+        if (!_reported)
+        {
+            _reported = true;
+            _log?.LogError("Point aiming ran into a problem: " + e);
+        }
+    }
+}

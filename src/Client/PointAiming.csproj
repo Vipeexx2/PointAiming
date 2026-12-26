@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Build once per game version: dotnet build -p:Spt=4 and dotnet build -p:Spt=5 -->
+  <PropertyGroup>
+    <Spt Condition="'$(Spt)' == ''">5</Spt>
+    <TargetFramework Condition="'$(Spt)' == '5'">net10.0</TargetFramework>
+    <TargetFramework Condition="'$(Spt)' == '4'">netstandard2.1</TargetFramework>
+    <DefineConstants Condition="'$(Spt)' == '5'">$(DefineConstants);SPT5</DefineConstants>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>PointAiming</AssemblyName>
+    <Version>1.0.0</Version>
+    <DebugType>none</DebugType>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <Game Condition="'$(Spt)' == '5'">C:\SPT</Game>
+    <Game Condition="'$(Spt)' == '4'">C:\SPT 4.1.7</Game>
+    <Libs Condition="'$(Spt)' == '5'">$(Game)\BepInEx\interop</Libs>
+    <Libs Condition="'$(Spt)' == '4'">$(Game)\EscapeFromTarkov_Data\Managed</Libs>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Spt)' == '5'">
+    <Reference Include="BepInEx.Core" HintPath="$(Game)\BepInEx\core\BepInEx.Core.dll" Private="false" />
+    <Reference Include="BepInEx.Unity.IL2CPP" HintPath="$(Game)\BepInEx\core\BepInEx.Unity.IL2CPP.dll" Private="false" />
+    <Reference Include="Il2CppInterop.Runtime" HintPath="$(Game)\BepInEx\core\Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="Il2Cppmscorlib" HintPath="$(Libs)\Il2Cppmscorlib.dll" Private="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Spt)' == '4'">
+    <Reference Include="BepInEx" HintPath="$(Game)\BepInEx\core\BepInEx.dll" Private="false" />
+    <Reference Include="UnityEngine" HintPath="$(Libs)\UnityEngine.dll" Private="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="0Harmony" HintPath="$(Game)\BepInEx\core\0Harmony.dll" Private="false" />
+    <Reference Include="Assembly-CSharp" HintPath="$(Libs)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="Comfort" HintPath="$(Libs)\Comfort.dll" Private="false" />
+    <Reference Include="Sirenix.Serialization" HintPath="$(Libs)\Sirenix.Serialization.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(Libs)\UnityEngine.CoreModule.dll" Private="false" />
+  </ItemGroup>
+</Project>

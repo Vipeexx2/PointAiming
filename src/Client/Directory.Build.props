@@ -1,0 +1,7 @@
+<Project>
+  <!-- Keeps the two game versions' build files apart. -->
+  <PropertyGroup>
+    <BaseIntermediateOutputPath>obj\spt$(Spt)\</BaseIntermediateOutputPath>
+    <DefaultItemExcludes>obj\**;bin\**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>
