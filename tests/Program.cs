@@ -47,5 +47,7 @@ Check("never endless", Geometry.SwitchTime(1.5f, 0.4f, 2f), 1.5f);
 foreach (var (name, aimTime) in new[] { ("pistol", 0.41f), ("SMG", 0.63f), ("rifle", 0.97f), ("heavy rifle", 1.22f), ("DMR", 1.48f), ("sniper", 1.78f), ("machine gun", 1.94f) })
     Console.WriteLine($"{name}: {Geometry.SwitchTime(0.05f, 1f / aimTime, 1f):0.000} s");
 
+failed += KeyTests.Run();
+
 Console.WriteLine(failed == 0 ? "All checks passed" : $"{failed} checks failed");
 return failed;

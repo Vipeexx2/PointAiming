@@ -63,10 +63,15 @@ internal static class PointAim
             postfix: new HarmonyMethod(typeof(PointAim), nameof(AfterPlaceCamera)));
 
         settings.Enabled.SettingChanged += (_, _) => Try(FindSightsAgain);
+        settings.Way.SettingChanged += (_, _) => Try(FindSightsAgain);
         settings.Tilt.SettingChanged += (_, _) => Try(Adjust);
         settings.Height.SettingChanged += (_, _) => Try(Adjust);
         settings.Side.SettingChanged += (_, _) => Try(Adjust);
         settings.Closer.SettingChanged += (_, _) => Try(Adjust);
+
+        // Switching sights still reaches point aiming if this doesn't work.
+        Try(() => PointKey.Start(harmony, settings));
+        Try(() => Sensitivity.Start(harmony, settings));
     }
 
     private static System.Reflection.MethodInfo Find(System.Reflection.MethodInfo method, string name) =>
@@ -187,16 +192,17 @@ internal static class PointAim
 
     private static void AddSight(ProceduralWeaponAnimation animation)
     {
-        // Only for your own gun, and a grenade launcher has its own way of aiming.
-        if (!_settings.Enabled.Value || !animation.FirstPersonPointOfView || animation.IsGrenadeLauncher || GetGun(animation)?.Weapon == null)
+        // Only for your own gun, and a grenade launcher has its own way of aiming. A stationary weapon is told by the weapon itself: when you
+        // let go of one, you hold your own gun again a moment before the game says you left it.
+        var weapon = GetGun(animation)?.Weapon;
+        if (!_settings.Enabled.Value || !animation.FirstPersonPointOfView || animation.IsGrenadeLauncher || weapon == null || weapon.IsStationaryWeapon)
         {
             Forget(animation);
             return;
         }
 
-        var player = GamePlayerOwner.MyPlayer;
         var hands = animation.HandsContainer;
-        if (hands.Weapon == null || Muzzle(animation) == null || (player != null && player.MovementContext?.StationaryWeapon != null))
+        if (hands.Weapon == null || Muzzle(animation) == null)
         {
             Forget(animation);
             return;
@@ -219,6 +225,11 @@ internal static class PointAim
             animation.UpdateFarPlane();
             animation.FindCameraDepth();
             animation.UpdateCurrentScopeRotation();
+        }
+        else if (_settings.Way.Value == PointWay.Key && weapon.AimIndex.Value == IndexIn(animation) && !PointKey.InUse)
+        {
+            // Left on point aiming by the switch sight key. The aim button would keep going there.
+            weapon.AimIndex.Value = 0;
         }
     }
 
@@ -315,10 +326,23 @@ internal static class PointAim
 
     private static bool IsPointAiming(ProceduralWeaponAnimation animation) => animation != null && animation.IsAiming && IsSelected(animation);
 
-    private static bool IsSelected(ProceduralWeaponAnimation animation) =>
+    /// <summary>Where point aiming is in the weapon's list of sights, or -1 when it isn't there.</summary>
+    public static int IndexIn(ProceduralWeaponAnimation animation)
+    {
+        if (animation == null || animation != _animation || _eye == null)
+        {
+            return -1;
+        }
+
+        // It is always added last.
+        var last = animation.ScopeAimTransforms.Count - 1;
+        return last >= 0 && animation.ScopeAimTransforms[last].Bone == _eye ? last : -1;
+    }
+
+    public static bool IsSelected(ProceduralWeaponAnimation animation) =>
         _eye != null && animation.ScopeAimTransforms.Count > 0 && animation.CurrentScope.Bone == _eye;
 
-    private static void Try(Action action)
+    public static void Try(Action action)
     {
         try
         {

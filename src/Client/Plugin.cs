@@ -2,11 +2,12 @@ using BepInEx;
 using BepInEx.Configuration;
 #if SPT5
 using BepInEx.Unity.IL2CPP;
+using BepInEx.Unity.IL2CPP.Configuration;
 #endif
 
 namespace PointAiming;
 
-[BepInPlugin(Guid, "Point aiming", "1.0.0")]
+[BepInPlugin(Guid, "Point aiming", "1.1.0")]
 #if SPT5
 public class Plugin : BasePlugin
 {
@@ -27,8 +28,15 @@ public class Plugin : BaseUnityPlugin
 internal sealed class Settings
 {
     public readonly ConfigEntry<bool> Enabled;
+    public readonly ConfigEntry<PointWay> Way;
+    public readonly ConfigEntry<bool> Remember;
+    public readonly ConfigEntry<KeyboardShortcut> Key;
+    public readonly ConfigEntry<KeyMode> KeyMode;
+    public readonly ConfigEntry<float> HoldTime;
     public readonly ConfigEntry<float> SwitchTime;
     public readonly ConfigEntry<float> WeaponEffect;
+    public readonly ConfigEntry<bool> PointSensitivity;
+    public readonly ConfigEntry<bool> SightSensitivity;
     public readonly ConfigEntry<float> Tilt;
     public readonly ConfigEntry<float> Height;
     public readonly ConfigEntry<float> Side;
@@ -36,9 +44,16 @@ internal sealed class Settings
 
     public Settings(ConfigFile config)
     {
-        Enabled = config.Bind("Point aiming", "Enabled", true, "While aiming, the key that switches sights also switches to point aiming. It comes after the weapon's last sight.");
+        Enabled = config.Bind("Point aiming", "Enabled", true, "Turns point aiming on or off.");
+        Way = config.Bind("Point aiming key", "Point aim with", PointWay.Both, "Both: use the key you set below, or press the game's switch sight key while aiming, where point aiming comes after the last sight. The other two leave only one of them. The key below has to be set for it to do anything.");
+        Key = config.Bind("Point aiming key", "Key", KeyboardShortcut.Empty, "Goes straight to point aiming, also when you aren't aiming yet. It can be any key or mouse button except the left one, or a combination. It can also be the button you aim with: with Hold, a short press then still aims normally.");
+        KeyMode = config.Bind("Point aiming key", "How to use it", PointAiming.KeyMode.Hold, "Hold: point aiming lasts as long as you hold the key. Click: press once to start and again to stop. Double click: press twice quickly to start and twice again to stop.");
+        HoldTime = Bind(config, "Point aiming key", "Hold time", 0.15f, 0.05f, 0.5f, "Only for Hold on the button you also aim with: how long to hold it for point aiming, in seconds. Anything shorter aims normally. Raise it if short presses point aim by mistake.");
+        Remember = config.Bind("Point aiming", "Aim button returns to point aiming", true, "When you stop aiming while on point aiming that you reached with the switch sight key. On: the aim button point aims again the next time. Off: it always goes to the weapon's first sight or scope.");
         SwitchTime = Bind(config, "Point aiming", "Switch time", 0.05f, 0f, 1.5f, "How long an average rifle takes to ease between a sight and point aiming, in seconds. Higher is smoother, 0 is the game's own speed.");
         WeaponEffect = Bind(config, "Point aiming", "Weapon effect", 1f, 0f, 2f, "How much the weapon's ergonomics and weight change the switch time. Light, handy weapons switch faster and heavy, clumsy ones slower. 0 gives every weapon the same switch time.");
+        PointSensitivity = config.Bind("Mouse", "No sensitivity slowdown when point aiming", false, "Your mouse is as fast while point aiming as it is without aiming.");
+        SightSensitivity = config.Bind("Mouse", "No sensitivity slowdown through sights and scopes", false, "Your mouse is as fast while aiming through any sight or scope as it is without aiming. Zoomed scopes will feel very fast.");
         Tilt = Bind(config, "Weapon position", "Tilt", 45f, -60f, 60f, "How far the weapon leans to the left, in degrees. Below zero it leans to the right.");
         Height = Bind(config, "Weapon position", "Height", 3.5f, 0f, 12f, "How far you look over the highest sight, in centimeters. Higher shows less of the weapon.");
         Side = Bind(config, "Weapon position", "Side", 1.5f, -10f, 10f, "How far the weapon is to the right, in centimeters. Below zero it is to the left.");
