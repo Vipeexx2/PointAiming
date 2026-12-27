@@ -20,7 +20,7 @@ The key can be the button you aim with. With **Hold** on the right mouse button,
 
 ## Good to know
 
-There is no crosshair. Shots are angled to meet the center of the screen at 50 meters.
+There is no crosshair. Shots are angled to meet the center of the screen at 25 meters.
 
 Light, handy weapons switch faster and heavy, clumsy ones slower. This follows the game's own aiming speed, so weapon parts, skills and injured arms count too.
 

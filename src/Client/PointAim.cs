@@ -15,7 +15,7 @@ namespace PointAiming;
 internal static class PointAim
 {
     // Shots meet the center of the screen at this distance, in meters.
-    private const float MeetingDistance = 50f;
+    private const float MeetingDistance = 25f;
 
     private static ManualLogSource _log;
     private static Settings _settings;
