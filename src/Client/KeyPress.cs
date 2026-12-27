@@ -21,6 +21,17 @@ public enum PointWay
     SwitchSight
 }
 
+/// <summary>What happens to point aiming when you take out another weapon.</summary>
+public enum WeaponChange
+{
+    [Description("Same for all weapons")]
+    Shared,
+    [Description("Each weapon remembers its own")]
+    Each,
+    [Description("Start on a sight")]
+    Sight
+}
+
 public enum AimState
 {
     None,
@@ -38,6 +49,17 @@ public enum KeyAction
     /// <summary>Aim the way the game's own aim button does.</summary>
     Aim,
     StopAiming
+}
+
+public static class Choice
+{
+    /// <summary>Whether point aiming should be selected again after the game has looked for a weapon's sights.</summary>
+    /// <param name="chosen">Whether you left your aim on point aiming, and not just with the key.</param>
+    /// <param name="chosenHere">Whether you left it there the last time you had this weapon out.</param>
+    /// <param name="sameWeapon">Whether it is the weapon you last had out, such as after healing or changing its parts.</param>
+    /// <param name="borrowed">Whether the key is point aiming with this weapon right now.</param>
+    public static bool Keeps(bool chosen, bool chosenHere, bool sameWeapon, bool borrowed, WeaponChange change, PointWay way) =>
+        borrowed || (way != PointWay.Key && (change == WeaponChange.Each ? chosenHere : chosen && (sameWeapon || change == WeaponChange.Shared)));
 }
 
 /// <summary>

@@ -131,6 +131,26 @@ internal static class KeyTests
             Console.WriteLine("FAILED key held through a menu");
         }
 
+        void Keeps(string name, bool actual, bool expected)
+        {
+            if (actual != expected)
+            {
+                _failed++;
+                Console.WriteLine($"FAILED keeps point aiming, {name}: {actual}");
+            }
+        }
+
+        const WeaponChange shared = WeaponChange.Shared, each = WeaponChange.Each, toSight = WeaponChange.Sight;
+        Keeps("shared, other weapon", Choice.Keeps(true, false, false, false, shared, PointWay.Both), true);
+        Keeps("shared, left on a sight elsewhere", Choice.Keeps(false, true, false, false, shared, PointWay.Both), false);
+        Keeps("each, back to a weapon left point aiming", Choice.Keeps(false, true, false, false, each, PointWay.Both), true);
+        Keeps("each, back to a weapon left on a sight", Choice.Keeps(true, false, false, false, each, PointWay.Both), false);
+        Keeps("each, same weapon after healing", Choice.Keeps(true, true, true, false, each, PointWay.Both), true);
+        Keeps("to a sight, other weapon", Choice.Keeps(true, true, false, false, toSight, PointWay.Both), false);
+        Keeps("to a sight, same weapon after healing", Choice.Keeps(true, true, true, false, toSight, PointWay.Both), true);
+        Keeps("only the key", Choice.Keeps(true, true, false, false, shared, PointWay.Key), false);
+        Keeps("key held while parts change", Choice.Keeps(false, false, true, true, each, PointWay.Key), true);
+
         return _failed;
     }
 }

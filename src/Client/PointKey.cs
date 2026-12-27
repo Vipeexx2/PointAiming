@@ -262,6 +262,22 @@ internal static class PointKey
         }
     }
 
+    /// <summary>Selects a sight, also on a weapon that is still being taken out.</summary>
+    public static void Select(Weapon weapon, int sight)
+    {
+        var player = GamePlayerOwner.MyPlayer;
+        var hands = player == null ? null : GetHands(player);
+        if (hands != null && Same(hands.Item, weapon))
+        {
+            hands.ChangeAimingMode(sight);
+        }
+
+        if (weapon.AimIndex.Value != sight)
+        {
+            weapon.AimIndex.Value = sight;
+        }
+    }
+
     private static void Begin(Player.FirearmController hands, ProceduralWeaponAnimation animation, int point)
     {
         var current = hands.Item.AimIndex.Value;
@@ -275,6 +291,7 @@ internal static class PointKey
             }
         }
 
+        PointAim.SetChosen(current == point);
         _weapon = hands.Item;
         _sight = current >= 0 && current <= point ? current : 0;
         _point = point;

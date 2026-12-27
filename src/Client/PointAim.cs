@@ -2,6 +2,7 @@ using System;
 using BepInEx.Logging;
 using EFT;
 using EFT.Animations;
+using EFT.InventoryLogic;
 using HarmonyLib;
 using UnityEngine;
 using SightNBone = EFT.Animations.ProceduralWeaponAnimation.SightNBone;
@@ -23,6 +24,15 @@ internal static class PointAim
     private static SightNBone _sight;
     private static bool _alignmentChanged;
     private static bool _wasSelected;
+
+    // Whether you left your aim on point aiming, also while you aren't aiming. The game itself loses this whenever it looks for the sights,
+    // such as when you take out a weapon: it checks the selected sight before point aiming is back in the list.
+    private static bool _chosen;
+    private static ProceduralWeaponAnimation _owner;
+    private static string _gun;
+
+    // The weapons you left on point aiming, for when each one remembers its own.
+    private static readonly System.Collections.Generic.HashSet<string> ChosenOn = new System.Collections.Generic.HashSet<string>();
 
     // The switch between a sight and point aiming.
     private static bool _switching;
@@ -114,6 +124,12 @@ internal static class PointAim
 
         Align(animation);
         var selected = IsSelected(animation);
+        // Not while the game looks for the sights, when point aiming isn't in the list yet.
+        if (IndexIn(animation) >= 0)
+        {
+            SetChosen(selected);
+        }
+
         // Pressing the key again halfway starts over from wherever the weapon is by then.
         if (selected != _wasSelected || _switching)
         {
@@ -193,6 +209,12 @@ internal static class PointAim
         // Only for your own gun, and a grenade launcher has its own way of aiming. A stationary weapon is told by the weapon itself: when you
         // let go of one, you hold your own gun again a moment before the game says you left it.
         var weapon = GetGun(animation)?.Weapon;
+        if (!_settings.Enabled.Value)
+        {
+            _chosen = false;
+            ChosenOn.Clear();
+        }
+
         if (!_settings.Enabled.Value || !animation.FirstPersonPointOfView || animation.IsGrenadeLauncher || weapon == null || weapon.IsStationaryWeapon)
         {
             Forget(animation);
@@ -228,6 +250,56 @@ internal static class PointAim
         {
             // Left on point aiming by the switch sight key. The aim button would keep going there.
             weapon.AimIndex.Value = 0;
+        }
+
+        ChooseAgain(animation, weapon);
+    }
+
+    // Goes back to point aiming after the game went to the first sight by itself.
+    private static void ChooseAgain(ProceduralWeaponAnimation animation, Weapon weapon)
+    {
+        // A new raid starts without it.
+        if (animation != _owner)
+        {
+            _owner = animation;
+            _gun = null;
+            _chosen = false;
+            ChosenOn.Clear();
+        }
+
+        var sameGun = weapon.Id == _gun;
+        _gun = weapon.Id;
+        var borrowed = sameGun && PointKey.InUse;
+        var chosen = _chosen;
+        var point = IndexIn(animation);
+        if (Choice.Keeps(chosen, ChosenOn.Contains(_gun), sameGun, borrowed, _settings.OnChange.Value, _settings.Way.Value) && weapon.AimIndex.Value != point)
+        {
+            PointKey.Select(weapon, point);
+            // A weapon that is only just being taken out doesn't tell the animation about the new sight yet.
+            animation.UpdateFarPlane();
+            animation.FindCameraDepth();
+            animation.UpdateCurrentScopeRotation();
+        }
+
+        SetChosen(borrowed ? chosen : weapon.AimIndex.Value == point);
+    }
+
+    /// <summary>Remembers whether you left your aim on point aiming. The key only borrows it, so that doesn't count.</summary>
+    public static void SetChosen(bool chosen)
+    {
+        _chosen = chosen;
+        if (_gun == null)
+        {
+            return;
+        }
+
+        if (chosen)
+        {
+            ChosenOn.Add(_gun);
+        }
+        else
+        {
+            ChosenOn.Remove(_gun);
         }
     }
 

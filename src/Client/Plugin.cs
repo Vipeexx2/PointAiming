@@ -7,7 +7,7 @@ using BepInEx.Unity.IL2CPP.Configuration;
 
 namespace PointAiming;
 
-[BepInPlugin(Guid, "Point aiming", "1.1.0")]
+[BepInPlugin(Guid, "Point aiming", "1.2.0")]
 #if SPT5
 public class Plugin : BasePlugin
 {
@@ -30,6 +30,7 @@ internal sealed class Settings
     public readonly ConfigEntry<bool> Enabled;
     public readonly ConfigEntry<PointWay> Way;
     public readonly ConfigEntry<bool> Remember;
+    public readonly ConfigEntry<WeaponChange> OnChange;
     public readonly ConfigEntry<KeyboardShortcut> Key;
     public readonly ConfigEntry<KeyMode> KeyMode;
     public readonly ConfigEntry<float> HoldTime;
@@ -51,6 +52,7 @@ internal sealed class Settings
         KeyMode = config.Bind("Point aiming key", "How to use it", PointAiming.KeyMode.Hold, "Hold: point aiming lasts as long as you hold the key. Click: press once to start and again to stop. Double click: press twice quickly to start and twice again to stop.");
         HoldTime = Bind(config, "Point aiming key", "Hold time", 0.15f, 0.05f, 0.5f, "Only for Hold on the button you also aim with: how long to hold it for point aiming, in seconds. Anything shorter aims normally. Raise it if short presses point aim by mistake.");
         Remember = config.Bind("Point aiming", "Aim button returns to point aiming", true, "When you stop aiming while on point aiming that you reached with the switch sight key. On: the aim button point aims again the next time. Off: it always goes to the weapon's first sight or scope.");
+        OnChange = config.Bind("Point aiming", "When you change weapons", WeaponChange.Shared, "For point aiming that you reached with the switch sight key. Same for all weapons: point aiming on one means point aiming on all, and going to a sight on one does that for all too. Each weapon remembers its own: every weapon stays the way you left it. Start on a sight: every weapon you change to starts on a sight or scope. Does nothing when 'Aim button returns to point aiming' is off.");
         SwitchTime = Bind(config, "Point aiming", "Switch time", 0.05f, 0f, 1.5f, "How long an average rifle takes to ease between a sight and point aiming, in seconds. Higher is smoother, 0 is the game's own speed.");
         WeaponEffect = Bind(config, "Point aiming", "Weapon effect", 1f, 0f, 2f, "How much the weapon's ergonomics and weight change the switch time. Light, handy weapons switch faster and heavy, clumsy ones slower. 0 gives every weapon the same switch time.");
         CenterDistance = Bind(config, "Point aiming", "Center distance", 25f, 5f, 200f, "The distance at which shots hit the center of the screen while point aiming, in meters. Closer than this they land below the center, further away above it.");

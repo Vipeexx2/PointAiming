@@ -34,6 +34,7 @@ Press F12 and open Point aiming. Everything works right away, so you can adjust 
 | --- | --- | --- |
 | Enabled | Turns point aiming on or off | on |
 | Aim button returns to point aiming | After you stop aiming on point aiming that you reached with the switch sight key, the aim button point aims again. Off: it always goes to the first sight or scope | on |
+| When you change weapons | For point aiming that you reached with the switch sight key. Same for all weapons: point aiming on one means point aiming on all, and going to a sight on one does that for all too. Each weapon remembers its own: every weapon stays the way you left it. Start on a sight: every weapon you change to starts on a sight or scope. Does nothing when the option above is off | Same for all weapons |
 | Center distance | The distance at which shots hit the center of the screen, in meters | 25 |
 | Point aim with | Both, only the key set below, or only the switch sight key | Both |
 | Key | Goes straight to point aiming | not set |
