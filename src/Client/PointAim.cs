@@ -14,9 +14,6 @@ namespace PointAiming;
 /// </summary>
 internal static class PointAim
 {
-    // Shots meet the center of the screen at this distance, in meters.
-    private const float MeetingDistance = 25f;
-
     private static ManualLogSource _log;
     private static Settings _settings;
     private static bool _reported;
@@ -68,6 +65,7 @@ internal static class PointAim
         settings.Height.SettingChanged += (_, _) => Try(Adjust);
         settings.Side.SettingChanged += (_, _) => Try(Adjust);
         settings.Closer.SettingChanged += (_, _) => Try(Adjust);
+        settings.CenterDistance.SettingChanged += (_, _) => Try(Adjust);
 
         // Switching sights still reaches point aiming if this doesn't work.
         Try(() => PointKey.Start(harmony, settings));
@@ -285,7 +283,7 @@ internal static class PointAim
         if (IsPointAiming(animation))
         {
             var hands = animation.HandsContainer;
-            var target = hands.Weapon.TransformPoint(_eye.localPosition + Vector3.down * MeetingDistance);
+            var target = hands.Weapon.TransformPoint(_eye.localPosition + Vector3.down * _settings.CenterDistance.Value);
             var muzzle = Muzzle(animation);
             animation._shotDirection = muzzle.InverseTransformDirection((target - muzzle.position).normalized);
             animation.ShotNeedsFovAdjustments = false;

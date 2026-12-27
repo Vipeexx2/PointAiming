@@ -20,7 +20,7 @@ The key can be the button you aim with. With **Hold** on the right mouse button,
 
 ## Good to know
 
-There is no crosshair. Shots are angled to meet the center of the screen at 25 meters.
+There is no crosshair. Shots are angled to meet the center of the screen at 25 meters. You can change that distance with **Center distance**.
 
 Light, handy weapons switch faster and heavy, clumsy ones slower. This follows the game's own aiming speed, so weapon parts, skills and injured arms count too.
 
@@ -34,6 +34,7 @@ Press F12 and open Point aiming. Everything works right away, so you can adjust 
 | --- | --- | --- |
 | Enabled | Turns point aiming on or off | on |
 | Aim button returns to point aiming | After you stop aiming on point aiming that you reached with the switch sight key, the aim button point aims again. Off: it always goes to the first sight or scope | on |
+| Center distance | The distance at which shots hit the center of the screen, in meters | 25 |
 | Point aim with | Both, only the key set below, or only the switch sight key | Both |
 | Key | Goes straight to point aiming | not set |
 | How to use it | Hold, Click or Double click | Hold |

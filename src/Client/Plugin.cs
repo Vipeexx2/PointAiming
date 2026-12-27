@@ -7,7 +7,7 @@ using BepInEx.Unity.IL2CPP.Configuration;
 
 namespace PointAiming;
 
-[BepInPlugin(Guid, "Point aiming", "1.1.1")]
+[BepInPlugin(Guid, "Point aiming", "1.1.0")]
 #if SPT5
 public class Plugin : BasePlugin
 {
@@ -35,6 +35,7 @@ internal sealed class Settings
     public readonly ConfigEntry<float> HoldTime;
     public readonly ConfigEntry<float> SwitchTime;
     public readonly ConfigEntry<float> WeaponEffect;
+    public readonly ConfigEntry<float> CenterDistance;
     public readonly ConfigEntry<bool> PointSensitivity;
     public readonly ConfigEntry<bool> SightSensitivity;
     public readonly ConfigEntry<float> Tilt;
@@ -52,6 +53,7 @@ internal sealed class Settings
         Remember = config.Bind("Point aiming", "Aim button returns to point aiming", true, "When you stop aiming while on point aiming that you reached with the switch sight key. On: the aim button point aims again the next time. Off: it always goes to the weapon's first sight or scope.");
         SwitchTime = Bind(config, "Point aiming", "Switch time", 0.05f, 0f, 1.5f, "How long an average rifle takes to ease between a sight and point aiming, in seconds. Higher is smoother, 0 is the game's own speed.");
         WeaponEffect = Bind(config, "Point aiming", "Weapon effect", 1f, 0f, 2f, "How much the weapon's ergonomics and weight change the switch time. Light, handy weapons switch faster and heavy, clumsy ones slower. 0 gives every weapon the same switch time.");
+        CenterDistance = Bind(config, "Point aiming", "Center distance", 25f, 5f, 200f, "The distance at which shots hit the center of the screen while point aiming, in meters. Closer than this they land below the center, further away above it.");
         PointSensitivity = config.Bind("Mouse", "No sensitivity slowdown when point aiming", false, "Your mouse is as fast while point aiming as it is without aiming.");
         SightSensitivity = config.Bind("Mouse", "No sensitivity slowdown through sights and scopes", false, "Your mouse is as fast while aiming through any sight or scope as it is without aiming. Zoomed scopes will feel very fast.");
         Tilt = Bind(config, "Weapon position", "Tilt", 45f, -60f, 60f, "How far the weapon leans to the left, in degrees. Below zero it leans to the right.");
