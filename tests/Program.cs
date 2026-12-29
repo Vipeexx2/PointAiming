@@ -47,6 +47,28 @@ Check("never endless", Geometry.SwitchTime(1.5f, 0.4f, 2f), 1.5f);
 foreach (var (name, aimTime) in new[] { ("pistol", 0.41f), ("SMG", 0.63f), ("rifle", 0.97f), ("heavy rifle", 1.22f), ("DMR", 1.48f), ("sniper", 1.78f), ("machine gun", 1.94f) })
     Console.WriteLine($"{name}: {Geometry.SwitchTime(0.05f, 1f / aimTime, 1f):0.000} s");
 
+// A wide field of view squashes everything along the view, here the Y axis. Aiming starts with the weapon still at the hip, pointing
+// somewhere else, so where the shots go mustn't depend on either.
+{
+    var eye = new Vector3(0.06f, 0.5f, 0.08f);
+    var (sx, sy, sz) = Geometry.Shot(eye.X, eye.Y, eye.Z, 25f);
+    var shot = new Vector3(sx, sy, sz);
+    var hit = shot * ((eye.Y - 25f) / shot.Y);
+    Check("shot meets the center sideways", hit.X, eye.X);
+    Check("shot meets the center in height", hit.Z, eye.Z);
+    Check("shot has length 1", shot.Length(), 1f);
+
+    // What 1.3.0 did: through the world and back, with the weapon at the hip.
+    foreach (var (squash, hip) in new[] { (1f, 10f), (0.65f, 0f), (0.65f, 3f), (0.65f, 10f) })
+    {
+        var pose = Quaternion.CreateFromAxisAngle(Vector3.UnitZ, hip * MathF.PI / 180);
+        var world = Vector3.Transform(eye - 25f * Vector3.UnitY, pose) * new Vector3(1f, squash, 1f);
+        var old = Vector3.Normalize(Vector3.Transform(world, Quaternion.Inverse(pose)));
+        var off = MathF.Acos(MathF.Min(1f, Vector3.Dot(old, shot))) * 180 / MathF.PI;
+        Console.WriteLine($"1.3.0, squash {squash}, weapon {hip} degrees off: {off:0.00} degrees wrong, {25f * MathF.Tan(off * MathF.PI / 180) * 100:0} cm at 25 m");
+    }
+}
+
 failed += KeyTests.Run();
 
 Console.WriteLine(failed == 0 ? "All checks passed" : $"{failed} checks failed");

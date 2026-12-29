@@ -46,4 +46,15 @@ public static class Geometry
         var angle = Turn(tiltLeft) * Math.PI / 180;
         return ((float)(-left * Math.Cos(angle) - above * Math.Sin(angle)), (float)(-left * Math.Sin(angle) + above * Math.Cos(angle)));
     }
+
+    /// <summary>
+    /// Which way a shot has to go to meet the line of sight at this distance from the eye. The eye is measured from the muzzle, and the
+    /// line of sight runs along the barrel.
+    /// </summary>
+    public static (float X, float Y, float Z) Shot(float eyeX, float eyeY, float eyeZ, float distance)
+    {
+        var forward = eyeY - distance;
+        var length = (float)Math.Sqrt(eyeX * eyeX + forward * forward + eyeZ * eyeZ);
+        return (eyeX / length, forward / length, eyeZ / length);
+    }
 }

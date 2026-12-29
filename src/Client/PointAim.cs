@@ -156,7 +156,18 @@ internal static class PointAim
     // Runs every frame. The game heads for a new sight at full speed at once, so this moves its goal there gradually instead.
     private static void AfterPlaceCamera(ProceduralWeaponAnimation __instance)
     {
-        if (!_switching || __instance != _animation)
+        if (__instance != _animation)
+        {
+            return;
+        }
+
+        // The game straightens the shots again when a scope changes its zoom or it looks for the sights, also while you are aiming.
+        if (__instance.ShotNeedsFovAdjustments)
+        {
+            Try(Align, __instance);
+        }
+
+        if (!_switching)
         {
             return;
         }
@@ -355,9 +366,12 @@ internal static class PointAim
         if (IsPointAiming(animation))
         {
             var hands = animation.HandsContainer;
-            var target = hands.Weapon.TransformPoint(_eye.localPosition + Vector3.down * _settings.CenterDistance.Value);
             var muzzle = Muzzle(animation);
-            animation._shotDirection = muzzle.InverseTransformDirection((target - muzzle.position).normalized);
+            // Only in the weapon's own space. With a wide field of view the game squashes the arms and weapon along your view, and the weapon
+            // still points off to the side when aiming starts, so an angle measured in the world would be bent and stay that way.
+            var eye = _eye.localPosition - hands.Weapon.InverseTransformPoint(muzzle.position);
+            var (x, y, z) = Geometry.Shot(eye.x, eye.y, eye.z, _settings.CenterDistance.Value);
+            animation._shotDirection = Quaternion.Inverse(muzzle.rotation) * (hands.Weapon.rotation * new Vector3(x, y, z));
             animation.ShotNeedsFovAdjustments = false;
             _alignmentChanged = true;
         }

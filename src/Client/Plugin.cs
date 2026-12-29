@@ -7,7 +7,7 @@ using BepInEx.Unity.IL2CPP.Configuration;
 
 namespace PointAiming;
 
-[BepInPlugin(Guid, "Point aiming", "1.3.0")]
+[BepInPlugin(Guid, "Point aiming", "1.3.1")]
 #if SPT5
 public class Plugin : BasePlugin
 {
