@@ -13,6 +13,7 @@ internal static class KeyTests
         private readonly bool _shared;
         // Whether the game aims for as long as the button is held, instead of switching with each press.
         private readonly bool _holdToAim;
+        private readonly bool _onlyAiming;
         private float _time = 10f;
         private bool _down;
         private bool _fromSight;
@@ -20,9 +21,9 @@ internal static class KeyTests
         public AimState State;
         public List<AimState> Seen = new();
 
-        public Game(KeyMode mode, bool shared, bool holdToAim = false, AimState start = AimState.None)
+        public Game(KeyMode mode, bool shared, bool holdToAim = false, AimState start = AimState.None, bool onlyAiming = false)
         {
-            (_mode, _shared, _holdToAim, State) = (mode, shared, holdToAim, start);
+            (_mode, _shared, _holdToAim, State, _onlyAiming) = (mode, shared, holdToAim, start, onlyAiming);
             _fromSight = start == AimState.Point;
         }
 
@@ -36,7 +37,7 @@ internal static class KeyTests
             {
                 _time += Frame;
                 var owned = _press.Owned;
-                Apply(_press.Update(held, _time, State, _shared, _mode, 0.15f));
+                Apply(_press.Update(held, _time, State, _shared, _mode, 0.15f, _onlyAiming));
                 if (_shared && held != _down && !owned && !_press.Owned)
                 {
                     if (held) State = State == AimState.None ? AimState.Sight : AimState.None;
@@ -120,6 +121,26 @@ internal static class KeyTests
             Check($"{how}, double: again stops it", New(KeyMode.DoubleClick).Hold(tap).Wait(quick).Hold(tap).Wait(pause).Hold(tap).Wait(quick).Hold(tap).Wait(pause), none);
         }
 
+        // Only while already aiming.
+        Game Only(KeyMode mode, bool shared, AimState start) => new(mode, shared, start: start, onlyAiming: true);
+        foreach (var mode in new[] { KeyMode.Hold, KeyMode.Click, KeyMode.DoubleClick })
+        {
+            Check($"only aiming, {mode}: nothing without aiming", Only(mode, false, none).Hold(tap).Wait(quick).Hold(tap).Wait(quick).Hold(1f), none, true);
+            Check($"only aiming, {mode}: aim button aims normally", Only(mode, true, none).Hold(1f), sight, true);
+            Check($"only aiming, {mode}: hold-to-aim button aims and stops normally", new Game(mode, true, true, onlyAiming: true).Hold(1f).Wait(tap), none, true);
+        }
+
+        Check("only aiming, hold: point aims", Only(KeyMode.Hold, false, sight).Hold(1f), point);
+        Check("only aiming, hold: back to the sight", Only(KeyMode.Hold, false, sight).Hold(1f).Wait(tap), sight);
+        Check("only aiming, click: point aims", Only(KeyMode.Click, false, sight).Hold(tap).Wait(pause), point);
+        Check("only aiming, click: back to the sight", Only(KeyMode.Click, false, sight).Hold(tap).Wait(pause).Hold(tap).Wait(pause), sight);
+        Check("only aiming, double: point aims", Only(KeyMode.DoubleClick, false, sight).Hold(tap).Wait(quick).Hold(tap).Wait(pause), point);
+        Check("only aiming, aim button, hold: point aims", Only(KeyMode.Hold, true, sight).Hold(1f), point);
+        Check("only aiming, aim button, hold: short press stops", Only(KeyMode.Hold, true, sight).Hold(tap).Wait(pause), none, true);
+        Check("only aiming, aim button, click: point aims", Only(KeyMode.Click, true, sight).Hold(tap).Wait(pause), point);
+        Check("only aiming, aim button, click: next one stops", Only(KeyMode.Click, true, sight).Hold(tap).Wait(pause).Hold(tap).Wait(pause), none);
+        Check("only aiming, aim button, double: point aims", Only(KeyMode.DoubleClick, true, sight).Hold(tap).Wait(quick).Hold(tap).Wait(pause), point);
+
         // After a menu, a key that is still down waits for a new press.
         var press = new KeyPress();
         press.Update(true, 1f, none, false, KeyMode.Hold, 0.15f);
@@ -149,6 +170,7 @@ internal static class KeyTests
         Keeps("to a sight, other weapon", Choice.Keeps(true, true, false, false, toSight, PointWay.Both), false);
         Keeps("to a sight, same weapon after healing", Choice.Keeps(true, true, true, false, toSight, PointWay.Both), true);
         Keeps("only the key", Choice.Keeps(true, true, false, false, shared, PointWay.Key), false);
+        Keeps("only the key, while aiming", Choice.Keeps(true, true, false, false, shared, PointWay.KeyWhileAiming), false);
         Keeps("key held while parts change", Choice.Keeps(false, false, true, true, each, PointWay.Key), true);
 
         return _failed;

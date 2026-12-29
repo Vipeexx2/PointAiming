@@ -16,6 +16,8 @@ You can also set a key that goes straight to point aiming, even when you aren't 
 
 When you stop, you go back to the sight you were using, or stop aiming if you weren't using one. The aim button then carries on from where you last stopped aiming without the key, whether that was a sight or point aiming. Turn off **Aim button returns to point aiming** if it should always go to the first sight instead.
 
+If the key should only work while you are already aiming, set **Point aim with** to **Only the key, while aiming**.
+
 The key can be the button you aim with. With **Hold** on the right mouse button, holding it point aims and a short press aims normally. Another short press stops aiming. **Hold time** sets how long counts as holding. With **Double click**, a single press still aims normally.
 
 ## Good to know
@@ -36,7 +38,7 @@ Press F12 and open Point aiming. Everything works right away, so you can adjust 
 | Aim button returns to point aiming | After you stop aiming on point aiming that you reached with the switch sight key, the aim button point aims again. Off: it always goes to the first sight or scope | on |
 | When you change weapons | For point aiming that you reached with the switch sight key. Same for all weapons: point aiming on one means point aiming on all, and going to a sight on one does that for all too. Each weapon remembers its own: every weapon stays the way you left it. Start on a sight: every weapon you change to starts on a sight or scope. Does nothing when the option above is off | Same for all weapons |
 | Center distance | The distance at which shots hit the center of the screen, in meters | 25 |
-| Point aim with | Both, only the key set below, or only the switch sight key | Both |
+| Point aim with | Both, only the key set below, only that key and only while you are already aiming, or only the switch sight key | Both |
 | Key | Goes straight to point aiming | not set |
 | How to use it | Hold, Click or Double click | Hold |
 | Hold time | How long to hold the button you also aim with before it point aims, in seconds. Anything shorter aims normally | 0.15 |

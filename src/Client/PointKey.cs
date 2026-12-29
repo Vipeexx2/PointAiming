@@ -59,7 +59,7 @@ internal static class PointKey
         settings.Way.SettingChanged += (_, _) =>
         {
             // Only the key should reach point aiming from now on, so the aim button can't carry on there.
-            if (settings.Way.Value == PointWay.Key && _sight == _point)
+            if (Choice.OnlyKey(settings.Way.Value) && _sight == _point)
             {
                 _sight = 0;
             }
@@ -160,7 +160,7 @@ internal static class PointKey
     private static bool SkipPoint(Player.FirearmController hands)
     {
         var player = GamePlayerOwner.MyPlayer;
-        if (_settings.Way.Value != PointWay.Key || player == null || !Same(GetHands(player)?.Item, hands.Item))
+        if (!Choice.OnlyKey(_settings.Way.Value) || player == null || !Same(GetHands(player)?.Item, hands.Item))
         {
             return false;
         }
@@ -235,7 +235,8 @@ internal static class PointKey
             _shared = IsAimButton();
         }
 
-        var action = Press.Update(held, Time.unscaledTime, GetState(hands, animation), _shared, _settings.KeyMode.Value, _settings.HoldTime.Value);
+        var action = Press.Update(held, Time.unscaledTime, GetState(hands, animation), _shared, _settings.KeyMode.Value, _settings.HoldTime.Value,
+            _settings.Way.Value == PointWay.KeyWhileAiming);
         _ownsButton |= Press.Owned;
         if (!Press.Owned && _ownsButton && !Input.GetKey(_keys[0]))
         {

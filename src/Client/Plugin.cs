@@ -7,7 +7,7 @@ using BepInEx.Unity.IL2CPP.Configuration;
 
 namespace PointAiming;
 
-[BepInPlugin(Guid, "Point aiming", "1.2.0")]
+[BepInPlugin(Guid, "Point aiming", "1.3.0")]
 #if SPT5
 public class Plugin : BasePlugin
 {
@@ -47,8 +47,8 @@ internal sealed class Settings
     public Settings(ConfigFile config)
     {
         Enabled = config.Bind("Point aiming", "Enabled", true, "Turns point aiming on or off.");
-        Way = config.Bind("Point aiming key", "Point aim with", PointWay.Both, "Both: use the key you set below, or press the game's switch sight key while aiming, where point aiming comes after the last sight. The other two leave only one of them. The key below has to be set for it to do anything.");
-        Key = config.Bind("Point aiming key", "Key", KeyboardShortcut.Empty, "Goes straight to point aiming, also when you aren't aiming yet. It can be any key or mouse button except the left one, or a combination. It can also be the button you aim with: with Hold, a short press then still aims normally.");
+        Way = config.Bind("Point aiming key", "Point aim with", PointWay.Both, "Both: use the key you set below, or press the game's switch sight key while aiming, where point aiming comes after the last sight. Only the key set below, or only the switch sight key: the other one doesn't point aim. Only the key, while aiming: the key below does nothing until you are already aiming, and the switch sight key doesn't point aim. The key below has to be set for it to do anything.");
+        Key = config.Bind("Point aiming key", "Key", KeyboardShortcut.Empty, "Goes straight to point aiming, also when you aren't aiming yet, unless you chose 'Only the key, while aiming' above. It can be any key or mouse button except the left one, or a combination. It can also be the button you aim with: with Hold, a short press then still aims normally.");
         KeyMode = config.Bind("Point aiming key", "How to use it", PointAiming.KeyMode.Hold, "Hold: point aiming lasts as long as you hold the key. Click: press once to start and again to stop. Double click: press twice quickly to start and twice again to stop.");
         HoldTime = Bind(config, "Point aiming key", "Hold time", 0.15f, 0.05f, 0.5f, "Only for Hold on the button you also aim with: how long to hold it for point aiming, in seconds. Anything shorter aims normally. Raise it if short presses point aim by mistake.");
         Remember = config.Bind("Point aiming", "Aim button returns to point aiming", true, "When you stop aiming while on point aiming that you reached with the switch sight key. On: the aim button point aims again the next time. Off: it always goes to the weapon's first sight or scope.");

@@ -246,7 +246,7 @@ internal static class PointAim
             animation.FindCameraDepth();
             animation.UpdateCurrentScopeRotation();
         }
-        else if (_settings.Way.Value == PointWay.Key && weapon.AimIndex.Value == IndexIn(animation) && !PointKey.InUse)
+        else if (Choice.OnlyKey(_settings.Way.Value) && weapon.AimIndex.Value == IndexIn(animation) && !PointKey.InUse)
         {
             // Left on point aiming by the switch sight key. The aim button would keep going there.
             weapon.AimIndex.Value = 0;
